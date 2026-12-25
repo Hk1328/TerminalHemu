@@ -1,0 +1,43 @@
+name: Build TerminalHemu APK
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Rename to TerminalHemu
+        run: |
+          sed -i 's/Termux/TerminalHemu/g' app/src/main/res/values/strings.xml
+          find . -type f \( -name "*.java" -o -name "*.kt" -o -name "*.xml" -o -name "*.gradle" \) -exec sed -i 's/com\.termux/com.terminalhemu.app/g' {} +
+
+      - name: Set Custom Logo
+        run: |
+          if [ -f "logo.png" ]; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+            convert logo.png -resize 48x48 app/src/main/res/mipmap-mdpi/ic_launcher.png
+            convert logo.png -resize 72x72 app/src/main/res/mipmap-hdpi/ic_launcher.png
+            convert logo.png -resize 96x96 app/src/main/res/mipmap-xhdpi/ic_launcher.png
+            convert logo.png -resize 144x144 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+            convert logo.png -resize 192x192 app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          fi
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TerminalHemu-APK
+          path: app/build/outputs/apk/debug/*.apk
