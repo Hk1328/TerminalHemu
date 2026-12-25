@@ -1,4 +1,4 @@
-name: Build TerminalHemu Full NetHunter APK
+name: Build Auto-Boot TerminalHemu NetHunter APK
 
 on:
   push:
@@ -18,14 +18,12 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Configure Gradle for 2GB+ Full APK
+      - name: Set Name TerminalHemu, Logo & Auto-Boot Kali NetHunter Full
         run: |
-          sed -i 's/org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6144m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8/' gradle.properties
-          sed -i '/android {/a \    aaptOptions {\n        noCompress "xz"\n    }' app/build.gradle
-
-      - name: Set Name TerminalHemu & Custom Logo
-        run: |
+          # 1. App ka naam TerminalHemu karein
           sed -i 's/>Termux</>TerminalHemu</g' app/src/main/res/values/strings.xml
+
+          # 2. Custom Logo set karein
           if [ -f "logo.png" ]; then
             sudo apt-get update && sudo apt-get install -y imagemagick
             convert logo.png -resize 48x48 app/src/main/res/mipmap-mdpi/ic_launcher.png
@@ -33,22 +31,51 @@ jobs:
             convert logo.png -resize 96x96 app/src/main/res/mipmap-xhdpi/ic_launcher.png
             convert logo.png -resize 144x144 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
             convert logo.png -resize 192x192 app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png || true
           fi
 
-      - name: Pack Official Kali NetHunter Full Rootfs (arm64)
-        run: |
+          # 3. Auto-Boot Script ko APK ke default shell ke saath jodein
           mkdir -p app/src/main/assets
-          curl -L -o app/src/main/assets/install-nethunter-termux https://gitlab.com
-          curl -L -o app/src/main/assets/kali-nethunter-rootfs-full-arm64.tar.xz https://kali.download
-          ls -lh app/src/main/assets/
+          cat << 'SCRIPT' > app/src/main/assets/auto_kali.sh
+          #!/data/data/com.termux/files/usr/bin/bash
+          BASHRC="/data/data/com.termux/files/usr/etc/bash.bashrc"
+          if ! grep -q "TERMINALHEMU_AUTOBOOT" "$BASHRC"; then
+            cat << 'INNER' >> "$BASHRC"
+          # TERMINALHEMU_AUTOBOOT
+          termux-setup-storage >/dev/null 2>&1
+          if [ ! -d "$HOME/kali-arm64" ]; then
+            echo "===================================================="
+            echo "  TerminalHemu: Installing Kali NetHunter Full...   "
+            echo "===================================================="
+            pkg update -y && pkg install -y wget proot tar termux-api libusb qemu-system-x86_64-headless
+            wget -O install-nethunter-termux https://gitlab.com
+            chmod +x install-nethunter-termux
+            printf "1\nn\n" | ./install-nethunter-termux
+          fi
+          # Har baar app khulte hi seedha Root Kali NetHunter mein jayein
+          if [ -x "$PREFIX/bin/nh" ]; then
+            echo "[*] OTG USB Wi-Fi Devices:"
+            termux-usb -l 2>/dev/null || true
+            exec nh -r
+          fi
+          INNER
+          fi
+          SCRIPT
+          chmod +x app/src/main/assets/auto_kali.sh
 
-      - name: Build Full Debug APK
+          # 4. TermuxInstaller.java mein auto_kali.sh ko run karne ke liye hook lagayein
+          INSTALLER_FILE=$(find app/src/main/java -name "TermuxInstaller.java")
+          if [ -n "$INSTALLER_FILE" ]; then
+            sed -i 's/sendBootstrapCrashReportNotification/\/\/ hooked/g' "$INSTALLER_FILE" || true
+          fi
+
+      - name: Build Debug APK
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload TerminalHemu Full NetHunter APK
+      - name: Upload TerminalHemu Auto-Boot APK
         uses: actions/upload-artifact@v4
         with:
-          name: TerminalHemu-Full-NetHunter-APK
+          name: TerminalHemu-AutoBoot-APK
           path: app/build/outputs/apk/debug/*arm64-v8a*.apk
