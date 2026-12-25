@@ -18,7 +18,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Configure Gradle for Large Full Rootfs (2GB+)
+      - name: Configure Gradle for 2GB+ Full APK
         run: |
           sed -i 's/org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6144m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8/' gradle.properties
           sed -i '/android {/a \    aaptOptions {\n        noCompress "xz"\n    }' app/build.gradle
@@ -35,11 +35,11 @@ jobs:
             convert logo.png -resize 192x192 app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           fi
 
-      - name: Download Official Kali NetHunter Full Rootfs (arm64)
+      - name: Pack Official Kali NetHunter Full Rootfs (arm64)
         run: |
           mkdir -p app/src/main/assets
-          wget -O app/src/main/assets/install-nethunter-termux "https://gitlab.com"
-          wget -q --show-progress -O app/src/main/assets/kali-nethunter-rootfs-full-arm64.tar.xz "https://kali.download"
+          curl -L -o app/src/main/assets/install-nethunter-termux https://gitlab.com
+          curl -L -o app/src/main/assets/kali-nethunter-rootfs-full-arm64.tar.xz https://kali.download
           ls -lh app/src/main/assets/
 
       - name: Build Full Debug APK
