@@ -15,13 +15,12 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Rename to TerminalHemu
-        run: |
-          sed -i 's/Termux/TerminalHemu/g' app/src/main/res/values/strings.xml
-          find . -type f \( -name "*.java" -o -name "*.kt" -o -name "*.xml" -o -name "*.gradle" \) -exec sed -i 's/com\.termux/com.terminalhemu.app/g' {} +
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Set Custom Logo
+      - name: Rename App to TerminalHemu & Set Logo
         run: |
+          sed -i 's/>Termux</>TerminalHemu</g' app/src/main/res/values/strings.xml
           if [ -f "logo.png" ]; then
             sudo apt-get update && sudo apt-get install -y imagemagick
             convert logo.png -resize 48x48 app/src/main/res/mipmap-mdpi/ic_launcher.png
@@ -31,7 +30,7 @@ jobs:
             convert logo.png -resize 192x192 app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           fi
 
-      - name: Build APK
+      - name: Build Debug APK
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
